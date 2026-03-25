@@ -1,0 +1,23 @@
+{
+  "name": "petitions-explorer",
+  "version": "1.0.0",
+  "description": "UK Parliamentary Petitions constituency map explorer",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev:server": "node --watch server.js",
+    "dev:client": "cd client && npm run dev",
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
+    "build": "cd client && npm run build",
+    "cli": "node cli.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "better-sqlite3": "^12.8.0",
+    "commander": "^12.0.0",
+    "concurrently": "^8.2.2",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "p-limit": "^5.0.0"
+  }
+}
