@@ -50,19 +50,27 @@ router.get('/', (req, res) => {
     )
     .all(...params, parseInt(limit, 10), offset);
 
-  // Attach themes to each petition
-  const getThemes = db.prepare(`
-    SELECT t.id, t.name, t.color
-    FROM themes t
-    JOIN petition_themes pt ON pt.theme_id = t.id
-    WHERE pt.petition_id = ?
-  `);
+  // Fetch all themes for this page of petitions in one query
+  const petitionIds = petitions.map(p => p.id);
+  const themeRows = petitionIds.length
+    ? db.prepare(`
+        SELECT pt.petition_id, t.id, t.name, t.color
+        FROM themes t
+        JOIN petition_themes pt ON pt.theme_id = t.id
+        WHERE pt.petition_id IN (${petitionIds.map(() => '?').join(',')})
+      `).all(...petitionIds)
+    : [];
+
+  const themesByPetition = {};
+  for (const row of themeRows) {
+    (themesByPetition[row.petition_id] ??= []).push({ id: row.id, name: row.name, color: row.color });
+  }
 
   res.json({
     petitions: petitions.map(p => ({
       ...p,
       departments: p.departments ? JSON.parse(p.departments) : [],
-      themes: getThemes.all(p.id),
+      themes: themesByPetition[p.id] ?? [],
     })),
     total,
     page: parseInt(page, 10),

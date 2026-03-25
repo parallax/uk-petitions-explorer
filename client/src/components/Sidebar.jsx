@@ -18,7 +18,7 @@ export default function Sidebar({
           onChange={e => onSearch(e.target.value)}
         />
         <div className="state-tabs">
-          {['open', 'closed', 'all'].map(s => (
+          {['all', 'open', 'closed'].map(s => (
             <button
               key={s}
               className={`state-tab ${stateFilter === s ? 'active' : ''}`}

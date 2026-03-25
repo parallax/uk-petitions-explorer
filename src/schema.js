@@ -57,6 +57,7 @@ export function initSchema() {
     CREATE INDEX IF NOT EXISTS idx_petitions_state ON petitions(state);
     CREATE INDEX IF NOT EXISTS idx_petitions_sigs ON petitions(signature_count DESC);
     CREATE INDEX IF NOT EXISTS idx_pc_ons ON petition_constituencies(ons_code);
+    CREATE INDEX IF NOT EXISTS idx_pc_petition_id ON petition_constituencies(petition_id);
     CREATE INDEX IF NOT EXISTS idx_pt_theme ON petition_themes(theme_id);
     CREATE INDEX IF NOT EXISTS idx_petitions_categorized ON petitions(categorized_at);
   `);

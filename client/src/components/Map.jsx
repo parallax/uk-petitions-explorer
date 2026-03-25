@@ -68,7 +68,7 @@ export default function MapView({ geojson, mapData, selectedConstituency, onCons
       const data = dataByCode[code];
       const max = hasElectorate ? mapData?.maxPct : mapData?.maxCount;
       const value = hasElectorate ? data?.pct_of_electorate : data?.signature_count;
-      const fill = data === undefined && mapData ? '#1e293b' : getColor(value, max);
+      const fill = getColor(value, max);
       const isSelected = code === selectedConstituency;
 
       return {

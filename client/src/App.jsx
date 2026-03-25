@@ -13,7 +13,7 @@ export default function App() {
   const [constituencyDetail, setConstituencyDetail] = useState(null);
   const [geojson, setGeojson] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [stateFilter, setStateFilter] = useState('open');
+  const [stateFilter, setStateFilter] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [sortBy, setSortBy] = useState('signatures');
@@ -21,6 +21,7 @@ export default function App() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loadingMap, setLoadingMap] = useState(false);
+  const [lastFetched, setLastFetched] = useState(null);
 
   useEffect(() => {
     fetch('/data/constituencies.geojson')
@@ -33,6 +34,13 @@ export default function App() {
     fetch('/api/themes')
       .then(r => r.json())
       .then(setThemes)
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetch('/api/status')
+      .then(r => r.json())
+      .then(d => { if (d.lastFetched) setLastFetched(new Date(d.lastFetched)); })
       .catch(() => {});
   }, []);
 
@@ -103,6 +111,14 @@ export default function App() {
           </span>
         )}
         <div className="header-links">
+          {lastFetched && (
+            <>
+              <span className="header-last-fetched">
+                Data updated {lastFetched.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+              </span>
+              <div className="header-divider" />
+            </>
+          )}
           <a href="https://parall.ax" target="_blank" rel="noopener noreferrer" className="header-link">Made by Parallax</a>
           <div className="header-divider" />
           <a href="https://github.com/parallax/uk-petitions-explorer" target="_blank" rel="noopener noreferrer" className="header-link header-link-github" aria-label="GitHub">
