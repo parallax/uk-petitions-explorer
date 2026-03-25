@@ -61,6 +61,9 @@ export function initSchema() {
     CREATE INDEX IF NOT EXISTS idx_petitions_categorized ON petitions(categorized_at);
   `);
 
+  // Migrations — safe to run repeatedly
+  try { db.exec('ALTER TABLE petitions ADD COLUMN parliament_id INTEGER'); } catch {}
+
   const themes = [
     ['Healthcare & NHS', 'Health service, hospitals, mental health, NHS staffing', '#ef4444'],
     ['Education', 'Schools, universities, curriculum, student finance', '#f97316'],

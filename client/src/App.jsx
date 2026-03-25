@@ -91,6 +91,7 @@ export default function App() {
     <div className="app-layout">
       <header className="app-header">
         <h1>UK Petitions Explorer</h1>
+        <div className="header-divider" />
         {loadingMap && <span className="loading-badge">Loading map…</span>}
         {mapData && (
           <span className="map-context">

@@ -3,7 +3,7 @@ import 'dotenv/config';
 import { Command } from 'commander';
 import { initSchema } from './src/schema.js';
 import { downloadGeoJSON, downloadElectorateData } from './src/setup.js';
-import { fetchAllPetitions } from './src/fetcher.js';
+import { fetchAllPetitions, fetchArchivedPetitions } from './src/fetcher.js';
 import { categorizeUncategorized } from './src/categorizer.js';
 import { getDb } from './src/db.js';
 
@@ -41,6 +41,40 @@ program
       console.error('Fetch failed:', err.message);
       process.exit(1);
     }
+  });
+
+program
+  .command('fetch-archived')
+  .description('Fetch archived petitions (previous parliaments) that have constituency data')
+  .option('--parliament <ids>', 'Comma-separated parliament IDs to fetch (default: 1,2,3)', '1,2,3')
+  .action(async (opts) => {
+    try {
+      initSchema();
+      const parliaments = opts.parliament.split(',').map(n => parseInt(n.trim(), 10));
+      await fetchArchivedPetitions({ parliaments });
+    } catch (err) {
+      console.error('Fetch failed:', err.message);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('remove-archived')
+  .description('Remove all petitions fetched from archived parliaments (pre-2024 ONS codes)')
+  .action(() => {
+    initSchema();
+    const db = getDb();
+    const { n } = db.prepare('SELECT COUNT(*) as n FROM petitions WHERE parliament_id IS NOT NULL').get();
+    if (n === 0) {
+      console.log('No archived petitions found.');
+      return;
+    }
+    db.transaction(() => {
+      db.prepare('DELETE FROM petition_themes WHERE petition_id IN (SELECT id FROM petitions WHERE parliament_id IS NOT NULL)').run();
+      db.prepare('DELETE FROM petition_constituencies WHERE petition_id IN (SELECT id FROM petitions WHERE parliament_id IS NOT NULL)').run();
+      db.prepare('DELETE FROM petitions WHERE parliament_id IS NOT NULL').run();
+    })();
+    console.log(`Removed ${n} archived petitions.`);
   });
 
 program

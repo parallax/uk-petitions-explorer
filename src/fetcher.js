@@ -37,14 +37,14 @@ async function fetchPetitionDetail(id) {
   return data.data?.attributes || null;
 }
 
-function storePetition(db, id, attrs) {
+function storePetition(db, id, attrs, parliamentId = null) {
   const stmt = db.prepare(`
     INSERT INTO petitions (id, action, background, additional_details, state, signature_count,
       opened_at, closed_at, created_at, updated_at, last_fetched_at,
-      government_response_summary, debate_overview, departments)
+      government_response_summary, debate_overview, departments, parliament_id)
     VALUES (@id, @action, @background, @additional_details, @state, @signature_count,
       @opened_at, @closed_at, @created_at, @updated_at, @last_fetched_at,
-      @government_response_summary, @debate_overview, @departments)
+      @government_response_summary, @debate_overview, @departments, @parliament_id)
     ON CONFLICT(id) DO UPDATE SET
       state = excluded.state,
       signature_count = excluded.signature_count,
@@ -53,7 +53,8 @@ function storePetition(db, id, attrs) {
       government_response_summary = excluded.government_response_summary,
       debate_overview = excluded.debate_overview,
       departments = excluded.departments,
-      closed_at = excluded.closed_at
+      closed_at = excluded.closed_at,
+      parliament_id = COALESCE(excluded.parliament_id, petitions.parliament_id)
   `);
 
   stmt.run({
@@ -71,6 +72,7 @@ function storePetition(db, id, attrs) {
     government_response_summary: attrs.government_response?.summary || null,
     debate_overview: attrs.debate?.overview || null,
     departments: attrs.departments ? JSON.stringify(attrs.departments.map(d => d.name)) : null,
+    parliament_id: parliamentId,
   });
 }
 
@@ -160,4 +162,80 @@ export async function fetchAllPetitions({ state = 'all' } = {}) {
 
   console.log(`\n\nDone. Fetched ${done - errors} petitions successfully, ${errors} errors.`);
   console.log('Run `node cli.js categorize` to apply AI theme categorization.');
+}
+
+export async function fetchArchivedPetitions({ parliaments = [1, 2, 3] } = {}) {
+  const db = getDb();
+  const limit = pLimit(CONCURRENCY);
+
+  for (const parliamentId of parliaments) {
+    console.log(`\nFetching archived petitions (parliament ${parliamentId})...`);
+
+    let totalPages;
+    try {
+      const data = await fetchJSON(`${BASE}/archived/petitions.json?parliament=${parliamentId}&page=1`);
+      const lastUrl = data.links?.last || '';
+      const match = lastUrl.match(/page=(\d+)/);
+      totalPages = match ? parseInt(match[1], 10) : 1;
+      console.log(`  Found ${totalPages} pages.`);
+    } catch {
+      console.log(`  Parliament ${parliamentId} not available, skipping.`);
+      continue;
+    }
+
+    // Collect all IDs from list pages
+    const pageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1);
+    let completed = 0;
+
+    const pageResults = await Promise.all(
+      pageNumbers.map(page =>
+        limit(async () => {
+          const data = await fetchJSON(`${BASE}/archived/petitions.json?parliament=${parliamentId}&page=${page}`);
+          await sleep(DELAY_MS);
+          completed++;
+          process.stdout.write(`\r  Pages: ${completed}/${totalPages}`);
+          return (data.data || []).map(p => p.id);
+        })
+      )
+    );
+
+    const allIds = pageResults.flat();
+    console.log(`\n  Total petitions: ${allIds.length}`);
+
+    // Fetch each detail — only store if it has constituency data
+    console.log('  Fetching details (constituency data only)...');
+    let done = 0;
+    let stored = 0;
+    let errors = 0;
+
+    await Promise.all(
+      allIds.map(id =>
+        limit(async () => {
+          try {
+            const data = await fetchJSON(`${BASE}/archived/petitions/${id}.json`);
+            const attrs = data.data?.attributes;
+            if (attrs?.signatures_by_constituency?.length) {
+              const tx = db.transaction(() => {
+                storePetition(db, id, attrs, parliamentId);
+                storeConstituencies(db, id, attrs.signatures_by_constituency);
+              });
+              tx();
+              stored++;
+            }
+            await sleep(DELAY_MS);
+          } catch {
+            errors++;
+          }
+          done++;
+          process.stdout.write(
+            `\r  Petitions: ${done}/${allIds.length} (${Math.round(done / allIds.length * 100)}%) — stored: ${stored} — errors: ${errors}`
+          );
+        })
+      )
+    );
+
+    console.log(`\n  Done. Stored ${stored} petitions with constituency data (${errors} errors).`);
+  }
+
+  console.log('\nArchived fetch complete. Run `node cli.js categorize` to categorize new petitions.');
 }

@@ -3,7 +3,7 @@ import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 
 const COLOR_SCALE = [
-  '#f0f9ff', // near zero
+  '#f0f9ff', // very low
   '#bae6fd',
   '#7dd3fc',
   '#38bdf8',
@@ -11,8 +11,8 @@ const COLOR_SCALE = [
   '#075985', // highest
 ];
 
-const NO_DATA_COLOR = '#1e293b';
-const NO_SIG_COLOR = '#263347';
+const NO_DATA_COLOR = '#e8f4fd';  // constituency not in dataset — same as no signatures
+const NO_SIG_COLOR = '#e8f4fd';   // zero signatures — near-white, visually close to very low
 
 function getColor(value, max) {
   if (!value || value === 0) return NO_SIG_COLOR;
@@ -23,35 +23,24 @@ function getColor(value, max) {
   return COLOR_SCALE[idx];
 }
 
-function getLegendItems(maxPct, hasElectorate) {
-  if (!maxPct) return [];
-  const steps = COLOR_SCALE.length;
-  return COLOR_SCALE.map((color, i) => {
-    const lo = (i / steps * maxPct).toFixed(2);
-    const hi = ((i + 1) / steps * maxPct).toFixed(2);
-    const label = hasElectorate
-      ? i === 0 ? `< ${hi}%` : i === steps - 1 ? `> ${lo}%` : `${lo}–${hi}%`
-      : i === 0 ? 'Low' : i === steps - 1 ? 'High' : '';
-    return { color, label };
-  }).filter(item => item.label);
-}
-
 function MapLegend({ mapData }) {
   const hasElectorate = mapData?.constituencies?.some(c => c.pct_of_electorate);
   const maxVal = hasElectorate ? mapData.maxPct : mapData?.maxCount;
-  const items = getLegendItems(maxVal, hasElectorate);
 
-  if (!mapData || items.length === 0) return null;
+  if (!mapData || !maxVal) return null;
+
+  const maxLabel = hasElectorate
+    ? `${maxVal.toFixed(2)}%`
+    : maxVal.toLocaleString();
 
   return (
     <div className="map-legend">
       <h4>{hasElectorate ? '% of electorate' : 'Signature count'}</h4>
-      {items.map((item, i) => (
-        <div key={i} className="legend-row">
-          <div className="legend-swatch" style={{ background: item.color }} />
-          <span>{item.label}</span>
-        </div>
-      ))}
+      <div className="legend-gradient-bar" />
+      <div className="legend-gradient-labels">
+        <span>Low</span>
+        <span>{maxLabel}</span>
+      </div>
       <div className="legend-row">
         <div className="legend-swatch" style={{ background: NO_SIG_COLOR }} />
         <span>No signatures</span>
@@ -102,11 +91,10 @@ export default function MapView({ geojson, mapData, selectedConstituency, onCons
         mouseover: (e) => {
           const data = dataByCode[code];
           let tip = name;
-          if (data) {
+          if (data?.signature_count) {
+            tip += ` — ${data.signature_count.toLocaleString()} signatures`;
             if (data.pct_of_electorate) {
-              tip += ` — ${data.pct_of_electorate.toFixed(2)}% of electorate`;
-            } else if (data.signature_count) {
-              tip += ` — ${data.signature_count.toLocaleString()} signatures`;
+              tip += ` (${data.pct_of_electorate.toFixed(2)}% of electorate)`;
             }
           }
           e.target.setStyle({ weight: 2, color: '#facc15' });

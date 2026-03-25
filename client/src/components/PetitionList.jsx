@@ -26,6 +26,13 @@ export default function PetitionList({ petitions, total, page, totalPages, selec
                 {p.closed_at ? ` – ${formatMonth(p.closed_at)}` : ''}
               </span>
             )}
+            <a
+              className="petition-external-link"
+              href={`https://petition.parliament.uk/petitions/${p.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={e => e.stopPropagation()}
+            >↗</a>
           </div>
           {p.themes?.length > 0 && (
             <div className="petition-themes">
